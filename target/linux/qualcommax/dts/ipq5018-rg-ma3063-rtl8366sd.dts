@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
 /*
  * Ruijie RG-MA3063 (RTL8366SD switch variant)
  *

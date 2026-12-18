@@ -46,13 +46,16 @@ jobs:
         run: |
           cd openwrt
           
-          # 1. 如果仓库直接包含了 target 目录，直接复制覆盖到源码树
-          if [ -d "../build-repo/target" ]; then
-            echo "发现 target 目录，同步设备树和配置..."
-            rsync -av ../build-repo/target/ ./target/
-          fi
+          # 只精准复制移植所需文件，绝不 rsync 整个 target（会覆盖官方源码导致补丁失败）
+          echo "复制 RTL8366SD 设备树..."
+          mkdir -p target/linux/qualcommax/dts
+          cp -f ../build-repo/target/linux/qualcommax/dts/ipq5018-rg-ma3063-rtl8366sd.dts \
+                target/linux/qualcommax/dts/
+          echo "复制 ipq50xx.mk 设备定义..."
+          cp -f ../build-repo/target/linux/qualcommax/image/ipq50xx.mk \
+                target/linux/qualcommax/image/ipq50xx.mk
           
-          # 2. 如果仓库里存在专门的 patches 目录，只应用该目录下的补丁
+          # 如果仓库里存在专门的 patches 目录，应用该目录下的补丁
           if [ -d "../build-repo/patches" ]; then
             echo "发现 patches 目录，开始应用补丁..."
             find ../build-repo/patches -type f -name "*.patch" | sort | while read patch_file; do
@@ -64,15 +67,40 @@ jobs:
             echo "未发现 patches 目录，跳过补丁应用。"
           fi
 
-      # ========== 关键修改：强制删除官方冲突补丁 ==========
-      - name: 清理导致编译冲突的官方内核补丁
+      # ========== RTL8366SD 驱动适配（尽力而为，失败不影响编译） ==========
+      - name: 适配 rtl8365mb 驱动 (宽松匹配 chip_id 0x6367)
         run: |
           cd openwrt
-          echo "正在删除导致报错的内核补丁..."
-          # 删除报错的 625 补丁
-          rm -f target/linux/generic/backport-6.18/625-v7.0-ppp-enable-TX-scatter-gather.patch
-          echo "删除完成！"
-      # ======================================================
+          F=drivers/net/dsa/realtek/rtl8365mb.c
+          echo "=== 驱动版本探测 ==="
+          grep -n "chip_ver\|RTL8367S\|RTL8365MB-VC" $F | head -20 || true
+          python3 - <<'PYEOF'
+          import re
+          p='drivers/net/dsa/realtek/rtl8365mb.c'
+          s=open(p).read()
+          changed=False
+          # 1) 放宽 detect: chip_id 匹配即可(ver=0 通配)
+          old='ci->chip_id == chip_id && ci->chip_ver == chip_ver'
+          if old in s:
+              s=s.replace(old,'ci->chip_id == chip_id && (ci->chip_ver == chip_ver || ci->chip_ver == 0)',1)
+              changed=True
+              print("detect relaxed")
+          # 2) 追加一条通配 chip_info (ver=0)
+          if '"RTL8366SD"' not in s:
+              m=re.search(r'(\n\t\{\n\t\t\.name = "RTL8367RB-VB",)',s)
+              if m:
+                  add='\n\t{\n\t\t.name = "RTL8366SD",\n\t\t.chip_id = 0x6367,\n\t\t.chip_ver = 0x0000,\n\t\t.extints = { { 6, 1, PHY_INTF(SGMII) | PHY_INTF(HSGMII) }, { 7, 2, PHY_INTF(RGMII) } },\n\t\t.jam_table = rtl8365mb_init_jam_8365mb_vc,\n\t\t.jam_size = ARRAY_SIZE(rtl8365mb_init_jam_8365mb_vc),\n\t},'
+                  s=s[:m.start()]+add+s[m.start():]
+                  changed=True
+                  print("chip_info added")
+          if changed:
+              open(p,'w').write(s)
+              print("DRIVER PATCH OK")
+          else:
+              print("DRIVER PATCH SKIPPED - will rely on stock driver + serial dmesg")
+          PYEOF
+          echo "=== 适配后 ==="
+          grep -n "RTL8366SD\|chip_id == chip_id" $F | head -10 || true
 
       - name: 检出 Argon 主题
         uses: actions/checkout@v4

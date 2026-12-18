@@ -54,6 +54,12 @@ jobs:
           echo "复制 ipq50xx.mk 设备定义..."
           cp -f ../build-repo/target/linux/qualcommax/image/ipq50xx.mk \
                 target/linux/qualcommax/image/ipq50xx.mk
+          # 只保留目标设备：注释掉其它设备的 TARGET_DEVICES 行，
+          # 否则构建系统会为所有设备编 DTB，而 CI 只复制了 ma3063 的 DTS，
+          # 缺失的 DTS（如 ipq5018-rax3000q.dts）会导致 target/linux install 失败。
+          sed -i '/^TARGET_DEVICES +=/ { /ruijie_rg-ma3063-rtl8366sd/! s/^/# / }' \
+                target/linux/qualcommax/image/ipq50xx.mk
+          echo "保留的设备:"; grep '^TARGET_DEVICES +=' target/linux/qualcommax/image/ipq50xx.mk
           
           echo "复制 RTL8367D(family D) 驱动补丁到内核 pending 目录..."
           mkdir -p target/linux/generic/pending-6.18

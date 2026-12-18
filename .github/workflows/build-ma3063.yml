@@ -55,17 +55,12 @@ jobs:
           cp -f ../build-repo/target/linux/qualcommax/image/ipq50xx.mk \
                 target/linux/qualcommax/image/ipq50xx.mk
           
-          # 如果仓库里存在专门的 patches 目录，应用该目录下的补丁
-          if [ -d "../build-repo/patches" ]; then
-            echo "发现 patches 目录，开始应用补丁..."
-            find ../build-repo/patches -type f -name "*.patch" | sort | while read patch_file; do
-              echo "=========================================="
-              echo "正在应用补丁: $patch_file"
-              git apply --check "$patch_file" && git apply -v "$patch_file" || (echo "补丁 $patch_file 应用失败，请检查源码版本!" && exit 1)
-            done
-          else
-            echo "未发现 patches 目录，跳过补丁应用。"
-          fi
+          echo "复制 RTL8367D(family D) 驱动补丁到内核 pending 目录..."
+          mkdir -p target/linux/generic/pending-6.18
+          cp -f ../build-repo/target/linux/generic/pending-6.18/777-*.patch \
+                target/linux/generic/pending-6.18/
+          echo "已复制 family D 补丁数: $(ls target/linux/generic/pending-6.18/777-*.patch | wc -l)"
+          echo "（这些补丁会在内核 make 时由 OpenWrt 构建系统自动应用）"
 
       - name: 检出 Argon 主题
         uses: actions/checkout@v4

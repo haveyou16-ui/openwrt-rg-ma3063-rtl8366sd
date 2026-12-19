@@ -88,6 +88,17 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: 修复 attr 2.6.0 与 6.12 内核头不兼容 (struct xattr_args)
+        run: |
+          cd openwrt
+          # attr 2.6.0 依赖 Linux 6.13+ 才有的 struct xattr_args，
+          # 6.12 内核头会导致 incomplete type 编译失败。
+          # 应用上游修复：自定义结构体，不再依赖内核头。
+          mkdir -p package/feeds/packages/attr/patches
+          cp -f ../build-repo/extra-patches/attr/0002-libmisc-dont-rely-on-kernel-headers-for-struct-xattr-args.patch \
+                package/feeds/packages/attr/patches/
+          echo "已应用 attr 补丁:"; ls -l package/feeds/packages/attr/patches/
+
       - name: 生成 .config
         run: |
           cd openwrt

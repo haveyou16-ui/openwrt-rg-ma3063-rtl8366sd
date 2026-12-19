@@ -1,0 +1,29 @@
+From: Ruijie RG-MA3063 RTL8366SD port
+Subject: net: dsa: rtl8365mb: accept all revisions of chip id 0x6642
+
+The Ruijie RG-MA3063 "RTL8366SD" variant uses a Realtek chip that reports
+chip id 0x6642 (family D) but with a silicon revision different from the
+0x0010 used by the RTL8367S-VB entry added earlier. The driver matches
+chip_id AND chip_ver strictly, so the switch is left unrecognized (-ENODEV)
+and no LAN/WAN ports come up.
+
+All family D chips share the same initialization jam table and SerDes
+handling. Relax the revision check for chip id 0x6642 so any silicon
+revision of this chip is accepted and driven by the family D code path.
+
+Signed-off-by: RG-MA3063 port <port@example.com>
+---
+--- a/drivers/net/dsa/realtek/rtl8365mb_main.c
++++ b/drivers/net/dsa/realtek/rtl8365mb_main.c
+@@ -3916,7 +3916,8 @@ static int rtl8365mb_detect(struct realtek_priv *priv)
+ 	for (i = 0; i < ARRAY_SIZE(rtl8365mb_chip_infos); i++) {
+ 		const struct rtl8365mb_chip_info *ci = &rtl8365mb_chip_infos[i];
+ 
+-		if (ci->chip_id == chip_id && ci->chip_ver == chip_ver) {
++		if (ci->chip_id == chip_id &&
++		    (ci->chip_ver == chip_ver || chip_id == 0x6642)) {
+ 			mb->chip_info = ci;
+ 			break;
+ 		}
+-- 
+2.34.1

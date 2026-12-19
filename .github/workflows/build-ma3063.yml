@@ -69,6 +69,11 @@ jobs:
                 target/linux/generic/backport-6.12/ 2>/dev/null || true
           echo "已复制 944/946 backport 数: $(ls target/linux/generic/backport-6.12/94[46]-*.patch 2>/dev/null | wc -l)"
 
+          echo "复制 Dosilicon DS35M1GA NAND 支持补丁 (e5:21, 本机闪存)..."
+          cp -f ../build-repo/target/linux/generic/backport-6.12/439-*.patch \
+                target/linux/generic/backport-6.12/
+          echo "已复制 Dosilicon 补丁数: $(ls target/linux/generic/backport-6.12/439-*.patch 2>/dev/null | wc -l)"
+
           echo "复制 RTL8367D(family D) 驱动补丁到内核 6.12 pending 目录..."
           mkdir -p target/linux/generic/pending-6.12
           cp -f ../build-repo/target/linux/generic/pending-6.12/777-*.patch \
